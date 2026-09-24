@@ -1,0 +1,50 @@
+# BaCR on AIR (AQI-437), Stage-1 = Transformer, seed 0 — the paper setting.
+dataset:
+    dataset_name: "air"
+    base_model: "transformer"          # Stage-1 forecaster behind the residuals
+    residuals: "precomputed_stage1/air/transformer/seed0/residuals.h5"
+    indices_path: "precomputed_stage1/air/transformer/seed0/indices.npz"
+    checkpoints: "./checkpoints"
+    seq_len: 24                        # residual window fed to the backbone
+    pred_len: 3                        # forecast horizon H
+    stride: 1
+    delay: 0
+    val_ratio: 0.1                     # tail of the calibration split
+    batch_size: 64
+    test_batch_size: 1                 # one forecast origin per online step
+    workers: 0
+    add_exogenous: true                # time-of-day / day-of-week covariates
+    target_as_input: true              # stack the Stage-1 forecast onto the input
+    scale_axis: "graph"
+
+model:
+    # ---- Stage-2 residual-quantile backbone ----
+    n_nodes: 437                       # re-read from the artifact at run time
+    hidden_size: 64
+    emb_size: 16
+    temporal_layers: 1
+    gnn_layers: 2
+    n_neighbors: 20                    # k of the learned kNN graph
+    at_most_k: false
+    cat_emb: true
+    activation: "elu"
+    train_epochs: 100
+    patience: 50
+    learning_rate: 0.003
+
+    # ---- BaCR online recalibration ----
+    coverage_level: 0.9                # nominal coverage of the reported interval
+    cov_lr: 0.03                       # eta   — ACI step of the level tracker
+    head_period_N: 36                  # P     — origins between head refits
+    buffer_size: 128                   # B     — rolling refit buffer (origins)
+    refine_epochs: 1                   # E     — passes over the buffer per refit
+    node_head_lr: 0.01                 #         Adam lr of the affine head
+    head_anchor_lambda: 1.0            # lambda — saturation-anchor strength
+    head_anchor_alpha: 0.5             # kappa  — saturation -> log-scale target
+    warmstart_on_period: true          # replay only the just-ended period
+    n_warmstart_passes: 1
+
+target: "all_step"                     # score every forecast step (vs final_step)
+use_gpu: true
+gpu: 0
+seed: 42
